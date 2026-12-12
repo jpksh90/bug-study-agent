@@ -1,0 +1,24 @@
+[project]
+name = "bug-study-agent"
+version = "0.1.0"
+description = "Agentic pipeline for classifying PyO3 free-threading bugs"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "anthropic",
+    "flask",
+    "pydantic",
+    "pyyaml",
+    "scikit-learn",
+]
+
+
+[project.scripts]
+bug-study-fetch = "bug_study_agent.fetch:cli"
+bug-study-label = "bug_study_agent.run:cli"
+bug-study-evaluate = "bug_study_agent.evaluate:main"
+bug-study-app = "bug_study_agent.app:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

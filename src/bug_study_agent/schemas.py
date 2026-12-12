@@ -1,10 +1,11 @@
 """Structured outputs for every agent. Every label must carry quoted evidence."""
+import os
 from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field
 
-CODEBOOK = yaml.safe_load(open("codebook.yaml"))
+CODEBOOK = yaml.safe_load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "codebook.yaml")))
 CATEGORY_IDS = tuple(c["id"] for c in CODEBOOK["categories"])
 Category = Literal[CATEGORY_IDS]  # type: ignore[valid-type]
 

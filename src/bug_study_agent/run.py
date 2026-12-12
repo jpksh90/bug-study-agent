@@ -1,6 +1,6 @@
 """Orchestrator: triage -> classify -> verify -> route disagreements to humans. Resumable.
 
-Usage: python run.py candidates.jsonl labels.jsonl
+Usage: uv run bug-study-label candidates.jsonl labels.jsonl
 Writes one JSON line per issue; items with status 'needs_human' go to the adjudication queue.
 """
 import json
@@ -9,7 +9,7 @@ import sys
 import time
 import hashlib
 
-import agents
+from bug_study_agent import agents
 
 AUDIT_RATE = 0.15  # share of agreed items sampled for human audit (fixed in advance)
 
@@ -46,5 +46,9 @@ def main(cand_path: str, out_path: str) -> None:
             print(rec["id"], row["status"], file=sys.stderr)
 
 
-if __name__ == "__main__":
+def cli() -> None:
     main(sys.argv[1], sys.argv[2])
+
+
+if __name__ == "__main__":
+    cli()

@@ -9,7 +9,7 @@ Every disagreement goes to a human.
 |---|---|---|
 | 1 | `fetch.py` | Deterministic: crate → GitHub repo (crates.io), keyword issue search, full threads |
 | 2 | `agents.triage` | Real free-threading bug or noise? Small model, no tools |
-| 3 | `agents.classify` | Applies `codebook.yaml`; opens linked PRs, diffs and source via tools |
+| 3 | `agents.classify` | Applies `src/bug_study_agent/codebook.yaml`; opens linked PRs, diffs and source via tools |
 | 4 | `agents.verify` | Independent audit that argues against the label first |
 | 5 | `run.py` | Orchestrates, routes `needs_human`, draws a fixed 15% audit sample of agreed items |
 | 6 | `evaluate.py` | Agent–agent kappa, confusion matrix, agent–human kappa, precision on agreed items |
@@ -19,7 +19,7 @@ All outputs are schema-validated (`schemas.py`) and each label must include verb
 ## Setup
 
 ```
-pip install anthropic pydantic scikit-learn pyyaml flask
+uv sync                     # creates .venv from pyproject.toml / uv.lock
 gh auth login                 # read-only token is enough
 export ANTHROPIC_API_KEY=...
 ```
@@ -27,16 +27,16 @@ export ANTHROPIC_API_KEY=...
 ## Run
 
 ```
-python fetch.py risky_crates.csv candidates.jsonl
-python run.py candidates.jsonl labels.jsonl        # resumable
-python evaluate.py labels.jsonl human_calibration.csv
+uv run bug-study-fetch risky_crates.csv candidates.jsonl
+uv run bug-study-label candidates.jsonl labels.jsonl        # resumable
+uv run bug-study-evaluate labels.jsonl human_calibration.csv
 ```
 
 `risky_crates.csv` is the pilot's `pyo3_extension_modules_ft_status.csv` filtered to `risk_any == True`.
 
 ## Choosing models (custom LLMs)
 
-Each role (triage, classifier, verifier) can use a different model, set in `llm_config.yaml` or the GUI's **Settings** tab:
+Each role (triage, classifier, verifier) can use a different model, set in `src/bug_study_agent/llm_config.yaml` or the GUI's **Settings** tab:
 
 - `anthropic`: the Claude API.
 - `openai_compatible`: any OpenAI-style `/chat/completions` endpoint, e.g. OpenAI, OpenRouter, or a local Ollama, vLLM or LM Studio server. Set `base_url` and `model`.
@@ -50,7 +50,7 @@ For the paper, put the verifier on a different model family from the classifier.
 ## Web GUI
 
 ```
-python app.py            # then open http://127.0.0.1:8765 (localhost only)
+uv run bug-study-app            # then open http://127.0.0.1:8765 (localhost only)
 ```
 
 - **Dashboard**: agent–agent, human–human and agent–human kappa, audit precision, confusion matrix, pending work, frozen run settings.
@@ -61,13 +61,21 @@ python app.py            # then open http://127.0.0.1:8765 (localhost only)
 ## Research protocol (fix before the full run)
 
 1. Two humans label a 150–200 item calibration set; report their kappa.
-2. Freeze models, prompts (`PROMPT_HASH`), and `codebook.yaml` version; every output row records them.
-3. For the paper, set the verifier to a different model family in `llm_config.yaml` so the two coders' errors are less correlated.
+2. Freeze models, prompts (`PROMPT_HASH`), and `src/bug_study_agent/codebook.yaml` version; every output row records them.
+3. For the paper, set the verifier to a different model family in `src/bug_study_agent/llm_config.yaml` so the two coders' errors are less correlated.
 4. Humans adjudicate every `needs_human` item and the audit sample; report precision on the audit sample.
-5. Keep `codebook.yaml` private while the taxonomy is unpublished.
+5. Keep `src/bug_study_agent/codebook.yaml` private while the taxonomy is unpublished.
 
 ## Notes
 
 - GitHub search allows about 30 requests a minute; `fetch.py` sleeps accordingly.
 - Tool outputs are truncated at 20,000 characters to bound cost.
 - `MAX_TURNS` caps each agent at 12 tool rounds; failures are logged as `status: error` for manual review.
+
+## Layout
+
+```
+pyproject.toml, uv.lock      # uv project (src layout, hatchling build)
+src/bug_study_agent/         # package: agents, llm, fetch, run, evaluate, app, schemas, codebook.yaml, llm_config.yaml, static/
+.env, *.jsonl, *.csv         # your data and keys stay in the project folder (run commands from here)
+```

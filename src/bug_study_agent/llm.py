@@ -12,7 +12,7 @@ import urllib.request
 import yaml
 from pydantic import ValidationError
 
-from gh_tools import DISPATCH, TOOLS
+from bug_study_agent.gh_tools import DISPATCH, TOOLS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(HERE, "llm_config.yaml")
@@ -21,7 +21,7 @@ MAX_FIX_ATTEMPTS = 2  # re-asks when a model returns JSON that fails validation
 ROLES = ("triage", "classifier", "verifier")
 
 
-DOTENV_PATH = os.path.join(HERE, ".env")
+DOTENV_PATH = os.path.join(os.getcwd(), ".env")
 
 
 def env_value(name: str) -> str:

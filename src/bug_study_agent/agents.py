@@ -4,8 +4,8 @@ import json
 
 import yaml
 
-import llm
-from schemas import CODEBOOK, Label, Triage, Verification
+from bug_study_agent import llm
+from bug_study_agent.schemas import CODEBOOK, Label, Triage, Verification
 
 CODEBOOK_TEXT = yaml.safe_dump(CODEBOOK, sort_keys=False)
 

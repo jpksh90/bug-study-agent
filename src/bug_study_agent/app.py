@@ -1,6 +1,6 @@
 """Local web GUI: dashboard, human review queue (adjudication, audit, blind calibration) and run control.
 
-Usage: python app.py [--labels labels.jsonl] [--port 8765]
+Usage: uv run bug-study-app [--labels labels.jsonl] [--port 8765]
 Then open http://127.0.0.1:8765 . Binds to localhost only.
 """
 import argparse
@@ -19,8 +19,9 @@ from sklearn.metrics import cohen_kappa_score
 
 import yaml
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-app = Flask(__name__, static_folder=os.path.join(HERE, "static"))
+PKG = os.path.dirname(os.path.abspath(__file__))  # bundled files: codebook, static UI
+HERE = os.getcwd()  # user data: .env, candidates/labels, adjudications, run.log
+app = Flask(__name__, static_folder=os.path.join(PKG, "static"))
 ARGS = None
 ADJ_PATH = os.path.join(HERE, "adjudications.jsonl")
 RUN_LOG = os.path.join(HERE, "run.log")
@@ -29,7 +30,7 @@ SAFE_NAME = re.compile(r"^[\w.-]{1,100}$")
 
 
 def codebook():
-    return yaml.safe_load(open(os.path.join(HERE, "codebook.yaml")))
+    return yaml.safe_load(open(os.path.join(PKG, "codebook.yaml")))
 
 
 def load_jsonl(path):
@@ -197,7 +198,7 @@ def export_human():
 
 @app.get("/api/llm")
 def api_llm_get():
-    import llm
+    from bug_study_agent import llm
     cfg = llm.load_config()
     for role, c in cfg["roles"].items():
         c["key_status"] = llm.key_source(c.get("api_key_env") or "")
@@ -206,7 +207,7 @@ def api_llm_get():
 
 @app.post("/api/llm")
 def api_llm_save():
-    import llm
+    from bug_study_agent import llm
     d = request.get_json(force=True).get("roles", {})
     roles = {}
     for role in llm.ROLES:
@@ -236,7 +237,7 @@ def api_llm_save():
 
 @app.post("/api/llm/test")
 def api_llm_test():
-    import llm
+    from bug_study_agent import llm
     role = request.get_json(force=True).get("role")
     if role not in llm.ROLES:
         return jsonify({"error": "unknown role"}), 400
@@ -254,13 +255,13 @@ def api_run():
     step, src, dst = d.get("step"), d.get("input", ""), d.get("output", "")
     if not (SAFE_NAME.match(src) and SAFE_NAME.match(dst)):
         return jsonify({"error": "use plain file names in the tool folder"}), 400
-    script = {"fetch": "fetch.py", "label": "run.py"}.get(step)
+    script = {"fetch": "bug_study_agent.fetch", "label": "bug_study_agent.run"}.get(step)
     if not script:
         return jsonify({"error": "unknown step"}), 400
     if not os.path.exists(os.path.join(HERE, src)):
         return jsonify({"error": f"{src} not found in the tool folder"}), 400
     log = open(RUN_LOG, "w")
-    RUN.update(proc=subprocess.Popen([sys.executable, script, src, dst], cwd=HERE, stdout=log,
+    RUN.update(proc=subprocess.Popen([sys.executable, "-m", script, src, dst], cwd=HERE, stdout=log,
                                      stderr=subprocess.STDOUT), step=step, started=time.strftime("%H:%M:%S"))
     return jsonify({"ok": True})
 
@@ -283,7 +284,7 @@ def api_run_status():
                     "files": sorted(f for f in os.listdir(HERE) if f.endswith((".csv", ".jsonl")))})
 
 
-if __name__ == "__main__":
+def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--labels", default="labels.jsonl")
     ap.add_argument("--candidates", default="candidates.jsonl")
@@ -293,3 +294,7 @@ if __name__ == "__main__":
         v = getattr(ARGS, k)
         setattr(ARGS, k, v if os.path.isabs(v) else os.path.join(HERE, v))
     app.run(host="127.0.0.1", port=ARGS.port, debug=False)
+
+
+if __name__ == "__main__":
+    main()

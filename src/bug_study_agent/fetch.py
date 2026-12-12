@@ -1,6 +1,6 @@
 """Step 1 (deterministic): candidate issues from the repos of PyO3-dependent crates.
 
-Usage: python fetch.py crates.csv candidates.jsonl
+Usage: uv run bug-study-fetch crates.csv candidates.jsonl
 crates.csv needs a `crate` column (e.g. the pilot's pyo3_extension_modules_ft_status.csv,
 filtered to risk_any == True).
 """
@@ -11,7 +11,7 @@ import sys
 import time
 import urllib.request
 
-from gh_tools import gh_api, get_thread
+from bug_study_agent.gh_tools import gh_api, get_thread
 
 KEYWORDS = ['"free-threaded"', '"free threading"', "3.13t", "3.14t", "gil_used", '"Already borrowed"',
             "nogil", '"data race"', "segfault", "ThreadSanitizer"]
@@ -48,5 +48,9 @@ def main(crates_csv: str, out_path: str) -> None:
             print(f"{crate}: {repo} done", file=sys.stderr)
 
 
-if __name__ == "__main__":
+def cli() -> None:
     main(sys.argv[1], sys.argv[2])
+
+
+if __name__ == "__main__":
+    cli()
