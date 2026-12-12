@@ -47,7 +47,12 @@ def main(cand_path: str, out_path: str) -> None:
 
 
 def cli() -> None:
-    main(sys.argv[1], sys.argv[2])
+    import argparse
+    ap = argparse.ArgumentParser(description="Run the labelling agent (triage -> classify -> verify). Resumable.")
+    ap.add_argument("candidates", help="input candidates.jsonl")
+    ap.add_argument("labels", help="output labels.jsonl (appended to; finished ids are skipped)")
+    a = ap.parse_args()
+    main(a.candidates, a.labels)
 
 
 if __name__ == "__main__":

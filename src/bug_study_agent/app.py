@@ -285,6 +285,7 @@ def api_run_status():
 
 
 def main() -> None:
+    global ARGS
     ap = argparse.ArgumentParser()
     ap.add_argument("--labels", default="labels.jsonl")
     ap.add_argument("--candidates", default="candidates.jsonl")
