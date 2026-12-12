@@ -1,0 +1,38 @@
+# Codebook for free-threading bugs in PyO3 extensions.
+# Replace or extend with your own taxonomy. Keep this file out of public repos
+# while the taxonomy is unpublished.
+version: 0.1
+categories:
+  - id: gil_justified_sync
+    name: GIL-justified Send/Sync
+    definition: A hand-written `unsafe impl Send` or `unsafe impl Sync` whose safety argument relied on the GIL serialising access.
+    include: Data races, torn reads or crashes traced to such an impl.
+    exclude: Impls that are thread-safe independently of the GIL.
+  - id: borrowed_ref_ffi
+    name: Borrowed reference via raw ffi
+    definition: Raw C-API calls returning borrowed references (e.g. PyList_GetItem, PyDict_GetItem) used after another thread could free the object.
+    include: Use-after-free, segfaults, refcount corruption at the ffi layer.
+    exclude: Safe PyO3 API usage.
+  - id: borrow_flag_conflict
+    name: Pyclass borrow-flag conflict
+    definition: Concurrent access to a mutable pyclass raising "Already borrowed" or a similar runtime borrow error.
+    include: PyBorrowError / PyBorrowMutError appearing under multi-threading.
+    exclude: Single-threaded reentrancy (classify as reentrancy).
+  - id: thread_affinity
+    name: Thread affinity violation
+    definition: An `unsendable` pyclass or thread-bound resource used from another thread.
+    include: Panics from PyO3's unsendable check.
+    exclude: Ordinary Send errors caught at compile time.
+  - id: global_state_race
+    name: Global or static state race
+    definition: Races on statics, lazy caches or once-cells that assumed the GIL serialised initialisation or access.
+    include: GILOnceCell or static mut misuse, racy lazy init.
+    exclude: Properly synchronised statics.
+  - id: reentrancy
+    name: Reentrancy (not concurrency)
+    definition: Bug caused by Python code re-entering Rust while a borrow is held, without any second thread.
+    include: Conversion hooks or callbacks re-entering.
+    exclude: Anything requiring a second thread.
+  - id: other
+    name: Other
+    definition: A real free-threading bug that fits none of the above. Describe it in root_cause.

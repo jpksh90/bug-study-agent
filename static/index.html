@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PyO3 bug agent</title>
+<style>
+  :root { --ink:#161712; --muted:#5B5C56; --line:#DAD9D4; --panel:#F4F3F0; --slate:#444F56; --maroon:#6E454C;
+          --ok:#2F6B4F; --warn:#8A5A12; --bg:#FBFBF9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; gap:24px; padding:12px 24px; background:var(--slate); color:#EBEAE7; }
+  header h1 { font-size:17px; font-weight:600; margin:0; }
+  nav button { background:none; border:none; color:#EBEAE7; font:inherit; padding:8px 12px; cursor:pointer; border-radius:6px; }
+  nav button.on { background:rgba(255,255,255,.16); }
+  header .coder { margin-left:auto; display:flex; gap:8px; align-items:center; font-size:14px; }
+  header input { padding:5px 8px; border-radius:6px; border:none; width:140px; }
+  main { padding:24px; }
+  .hidden { display:none !important; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .card h3 { margin:0 0 6px; font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .big { font-size:30px; font-weight:600; }
+  .sub { color:var(--muted); font-size:13px; }
+  table { border-collapse:collapse; font-size:13px; }
+  td, th { border:1px solid var(--line); padding:5px 8px; text-align:center; }
+  th { background:var(--panel); font-weight:600; }
+  td.diag { background:#E6EFE9; font-weight:600; }
+  td.off { background:#F6E9EB; }
+  .two { display:grid; grid-template-columns:minmax(300px, 380px) 1fr; gap:20px; align-items:start; }
+  .filters { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:4px 11px; font:inherit; font-size:13px; cursor:pointer; }
+  .chip.on { background:var(--maroon); color:#fff; border-color:var(--maroon); }
+  .list { background:#fff; border:1px solid var(--line); border-radius:10px; max-height:72vh; overflow:auto; }
+  .row { padding:9px 12px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .row:hover { background:var(--panel); }
+  .row.sel { background:#EFE6E8; }
+  .row .id { font-weight:600; font-size:13px; word-break:break-all; }
+  .badge { display:inline-block; font-size:11px; font-weight:600; padding:1px 7px; border-radius:999px; margin-right:4px; }
+  .b-agreed { background:#E3EFE8; color:var(--ok); }
+  .b-needs_human { background:#F7ECDB; color:var(--warn); }
+  .b-error { background:#F6E3E5; color:var(--maroon); }
+  .b-screened_out { background:#ECECEA; color:var(--muted); }
+  .b-done { background:var(--slate); color:#fff; }
+  .detail { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px 24px; }
+  .detail h2 { margin:0 0 4px; font-size:19px; }
+  .sec { margin-top:18px; }
+  .sec h4 { margin:0 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .kv { display:grid; grid-template-columns:130px 1fr; gap:4px 12px; font-size:14px; }
+  .kv b { font-weight:600; }
+  blockquote { margin:6px 0; padding:6px 12px; border-left:3px solid var(--maroon); background:var(--panel); font-size:13px; white-space:pre-wrap; }
+  blockquote .src { display:block; color:var(--muted); font-size:12px; margin-top:3px; }
+  pre.thread { white-space:pre-wrap; background:var(--panel); padding:12px; border-radius:8px; max-height:360px; overflow:auto; font-size:13px; }
+  .blindnote { background:#F7ECDB; color:var(--warn); padding:8px 12px; border-radius:8px; font-size:13px; }
+  form.adj { margin-top:20px; padding-top:16px; border-top:2px solid var(--line); }
+  .cats { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:6px; margin:8px 0; }
+  .cats label { display:flex; gap:8px; align-items:flex-start; padding:7px 9px; border:1px solid var(--line); border-radius:8px; cursor:pointer; font-size:14px; }
+  .cats label:has(input:checked) { border-color:var(--maroon); background:#F6EEF0; }
+  .cats small { display:block; color:var(--muted); font-size:12px; }
+  textarea { width:100%; min-height:60px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; }
+  .btn { background:var(--maroon); color:#fff; border:none; border-radius:8px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  .btn.sec2 { background:var(--slate); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .msg { font-size:13px; margin-left:10px; }
+  .runform { display:flex; flex-wrap:wrap; gap:10px; align-items:end; }
+  .runform label { display:flex; flex-direction:column; font-size:13px; gap:4px; }
+  .runform select, .runform input { padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  pre.log { background:#1F2326; color:#D9DDD8; padding:14px; border-radius:8px; min-height:240px; max-height:55vh; overflow:auto; font-size:12.5px; }
+  .empty { color:var(--muted); padding:20px; }
+  a { color:var(--maroon); }
+  .roles { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; }
+  .role label { display:flex; flex-direction:column; gap:4px; font-size:13px; margin-top:10px; }
+  .role label.inline { flex-direction:row; align-items:center; gap:8px; }
+  .role input[type=text], .role select { padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  .keyst { font-size:12px; font-weight:600; }
+  .keyst.set, .keyst.ok { color:var(--ok); } .keyst.missing, .keyst.bad { color:var(--maroon); }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PyO3 bug agent</h1>
+  <nav>
+    <button data-tab="dash" class="on">Dashboard</button>
+    <button data-tab="review">Review</button>
+    <button data-tab="run">Run</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <div class="coder">Coder <input id="coder" placeholder="your name" aria-label="Coder name"></div>
+</header>
+
+<main>
+<section id="tab-dash">
+  <div class="grid" id="kpis"></div>
+  <div class="grid" style="margin-top:16px;grid-template-columns:minmax(0,2fr) minmax(260px,1fr)">
+    <div class="card"><h3>Classifier vs verifier (rows = classifier)</h3><div id="confusion" class="sub" style="overflow-x:auto">No labelled items yet.</div></div>
+    <div class="card"><h3>Run settings</h3><div id="meta" class="sub"></div>
+      <p style="margin:12px 0 0"><a href="/api/export/human.csv">Export human labels (human.csv)</a> for evaluate.py</p></div>
+  </div>
+</section>
+
+<section id="tab-review" class="hidden">
+  <div class="two">
+    <div>
+      <div class="filters" id="filters">
+        <button class="chip on" data-q="adjudication">Needs adjudication</button>
+        <button class="chip" data-q="audit">Audit sample</button>
+        <button class="chip" data-q="calibration">Calibration (blind)</button>
+        <button class="chip" data-q="all">All</button>
+        <button class="chip" data-q="error">Errors</button>
+      </div>
+      <div class="sub" id="qcount" style="margin-bottom:6px"></div>
+      <div class="list" id="list"></div>
+    </div>
+    <div class="detail" id="detail"><div class="empty">Pick an item on the left.</div></div>
+  </div>
+</section>
+
+<section id="tab-run" class="hidden">
+  <div class="card">
+    <form class="runform" id="runform">
+      <label>Step
+        <select id="step"><option value="fetch">1 · Fetch issues (fetch.py)</option><option value="label">2 · Label with agents (run.py)</option></select></label>
+      <label>Input file <input id="rin" list="files" value="risky_crates.csv"></label>
+      <label>Output file <input id="rout" list="files" value="candidates.jsonl"></label>
+      <datalist id="files"></datalist>
+      <button class="btn" type="submit" id="startbtn">Start</button>
+      <button class="btn sec2" type="button" id="stopbtn">Stop</button>
+      <span class="msg" id="runmsg"></span>
+    </form>
+    <p class="sub">Files must sit in the tool folder. Labelling resumes where it stopped. The server needs <code>gh</code> logged in and <code>ANTHROPIC_API_KEY</code> set.</p>
+  </div>
+  <pre class="log" id="log"></pre>
+</section>
+<section id="tab-settings" class="hidden">
+  <p class="sub" style="margin-top:0">Choose the model for each role. Any OpenAI-compatible endpoint works, including local servers. Keys live in your shell environment or in the tool folder's <code>.env</code> file: enter the variable's <b>name</b> here, never the key. For the paper, put the verifier on a different model family from the classifier.</p>
+  <div class="roles" id="roles"></div>
+  <div style="margin-top:16px"><button class="btn" id="savellm">Save settings</button><span class="msg" id="llmmsg"></span></div>
+</section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else e.setAttribute(k, v); }
+  for (const k of kids) if (k != null) e.append(k); return e; };
+const api = (p, o) => fetch(p, o).then(r => r.json());
+let CODEBOOK = null, ITEMS = [], QUEUE = "adjudication", SEL = null;
+
+// coder name, remembered per browser when storage is available
+try { $("#coder").value = localStorage.getItem("coder") || ""; } catch (e) {}
+$("#coder").addEventListener("change", () => { try { localStorage.setItem("coder", $("#coder").value.trim()); } catch (e) {} });
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["dash", "review", "run", "settings"].forEach(t => $("#tab-" + t).classList.toggle("hidden", t !== b.dataset.tab));
+  if (b.dataset.tab === "dash") loadDash(); if (b.dataset.tab === "review") loadItems(); if (b.dataset.tab === "run") pollRun(); if (b.dataset.tab === "settings") loadLLM();
+});
+
+const fmt = v => v == null ? "–" : v;
+const pct = v => v == null ? "–" : (v * 100).toFixed(1) + "%";
+
+async function loadDash() {
+  const m = await api("/api/metrics");
+  const k = $("#kpis"); k.replaceChildren();
+  const card = (t, big, sub) => k.append(el("div", { class: "card" }, el("h3", { text: t }), el("div", { class: "big", text: big }), el("div", { class: "sub", text: sub })));
+  const sc = m.status_counts;
+  card("Issues processed", fmt(m.total), `agreed ${sc.agreed || 0} · needs human ${sc.needs_human || 0} · screened out ${sc.screened_out || 0} · errors ${sc.error || 0}`);
+  card("Agent–agent kappa", fmt(m.agent_agent.kappa), `n = ${m.agent_agent.n} · disagreement ${pct(m.agent_agent.disagreement)}`);
+  card("Human–human kappa", fmt(m.human_human.kappa), `blind calibration, n = ${m.human_human.n}`);
+  card("Agents vs humans", fmt(m.agent_human.classifier_kappa), `classifier kappa · verifier ${fmt(m.agent_human.verifier_kappa)} · n = ${m.agent_human.n}`);
+  card("Audit precision", pct(m.audit.precision), `agreed items checked by hand, n = ${m.audit.n}`);
+  card("Waiting for a human", fmt(m.pending_human), "adjudications and audits not yet coded");
+  const c = m.confusion;
+  if (c.labels.length) {
+    const t = el("table"), hr = el("tr", {}, el("th", { text: "" }));
+    c.labels.forEach(l => hr.append(el("th", { text: l })));
+    t.append(hr);
+    c.matrix.forEach((row, i) => { const tr = el("tr", {}, el("th", { text: c.labels[i] }));
+      row.forEach((v, j) => tr.append(el("td", { class: i === j ? "diag" : (v ? "off" : ""), text: v })));
+      t.append(tr); });
+    $("#confusion").replaceChildren(t);
+  }
+  const meta = m.meta || {};
+  $("#meta").replaceChildren(...["classifier_model", "verifier_model", "prompt_hash", "codebook_version"].map(x => el("div", { text: `${x}: ${fmt(meta[x])}` })));
+}
+
+$("#filters").onclick = e => { const b = e.target.closest(".chip"); if (!b) return;
+  QUEUE = b.dataset.q; document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b)); renderList(); };
+
+async function loadItems() {
+  if (!CODEBOOK) CODEBOOK = await api("/api/codebook");
+  ITEMS = await api("/api/items"); renderList();
+}
+
+function inQueue(it) {
+  if (QUEUE === "adjudication") return it.status === "needs_human";
+  if (QUEUE === "audit") return it.audit;
+  if (QUEUE === "calibration") return it.status === "agreed" || it.status === "needs_human";
+  if (QUEUE === "error") return it.status === "error";
+  return true;
+}
+
+function renderList() {
+  const items = ITEMS.filter(inQueue), list = $("#list");
+  const me = $("#coder").value.trim();
+  const doneByMe = it => it.human[QUEUE] && me && it.human[QUEUE].coders[me];
+  const todo = items.filter(it => !doneByMe(it)).length;
+  $("#qcount").textContent = `${items.length} items · ${todo} still to code by you`;
+  list.replaceChildren();
+  if (!items.length) { list.append(el("div", { class: "empty", text: "Nothing in this queue." })); return; }
+  items.forEach(it => {
+    const blind = QUEUE === "calibration";
+    const r = el("div", { class: "row" + (it.id === SEL ? " sel" : "") },
+      el("div", { class: "id", text: it.id }),
+      el("div", {}, el("span", { class: "badge b-" + it.status, text: it.status }),
+        it.audit ? el("span", { class: "badge b-screened_out", text: "audit" }) : null,
+        doneByMe(it) ? el("span", { class: "badge b-done", text: "coded" }) : null,
+        blind ? null : el("span", { class: "sub", text: it.agent_category ? ` ${it.agent_category} / ${it.verifier_category}` : ` ${it.triage || ""}` })));
+    r.onclick = () => { SEL = it.id; renderList(); showItem(it.id); };
+    list.append(r);
+  });
+}
+
+const quotes = ev => (ev || []).map(q => el("blockquote", {}, q.quote, el("span", { class: "src", text: "— " + q.source })));
+
+async function showItem(id) {
+  const d = await api("/api/item?id=" + encodeURIComponent(id));
+  const r = d.row, blind = QUEUE === "calibration", box = $("#detail");
+  box.replaceChildren(el("h2", { text: d.title || r.id }),
+    el("div", { class: "sub" }, r.url ? el("a", { href: r.url, target: "_blank", rel: "noopener", text: r.url }) : r.id));
+  if (blind) box.append(el("p", { class: "blindnote", text: "Blind mode: agent labels are hidden so your calibration label is independent." }));
+  if (d.thread) box.append(el("div", { class: "sec" }, el("h4", { text: "Issue thread" }), el("pre", { class: "thread", text: d.thread })));
+  if (!blind) {
+    if (r.triage) box.append(el("div", { class: "sec" }, el("h4", { text: "Triage" }),
+      el("div", { class: "kv" }, el("b", { text: "Verdict" }), el("span", { text: `${r.triage.verdict} (${r.triage.confidence})` })), ...quotes(r.triage.evidence)));
+    if (r.label) box.append(el("div", { class: "sec" }, el("h4", { text: "Classifier" }),
+      el("div", { class: "kv" }, el("b", { text: "Category" }), el("span", { text: r.label.category }),
+        el("b", { text: "Root cause" }), el("span", { text: r.label.root_cause }),
+        el("b", { text: "Fix pattern" }), el("span", { text: r.label.fix_pattern }),
+        el("b", { text: "Confidence" }), el("span", { text: r.label.confidence }),
+        el("b", { text: "Tool calls" }), el("span", { text: (r.classifier_tools || []).map(t => t.tool).join(", ") || "none" })),
+      ...quotes(r.label.evidence)));
+    if (r.verification) box.append(el("div", { class: "sec" }, el("h4", { text: "Verifier" }),
+      el("div", { class: "kv" }, el("b", { text: "Agrees" }), el("span", { text: r.verification.agrees ? "yes" : "no" }),
+        el("b", { text: "Proposes" }), el("span", { text: r.verification.proposed_category }),
+        el("b", { text: "Argument" }), el("span", { text: r.verification.argument })),
+      ...quotes(r.verification.evidence)));
+    if (r.error) box.append(el("div", { class: "sec" }, el("h4", { text: "Error" }), el("pre", { class: "thread", text: r.error })));
+    if (d.history.length) box.append(el("div", { class: "sec" }, el("h4", { text: "Human labels so far" }),
+      ...d.history.map(h => el("div", { class: "sub", text: `${h.ts} · ${h.coder} · ${h.mode}: ${h.category}${h.note ? " — " + h.note : ""}` }))));
+  }
+  if (QUEUE === "all" || QUEUE === "error") return;
+  const mode = QUEUE, cats = el("div", { class: "cats" });
+  [...CODEBOOK.categories, { id: "not_a_bug", name: "Not a free-threading bug", definition: "Noise, build problem or unrelated issue." },
+   { id: "unclear", name: "Unclear", definition: "Not enough information to decide." }].forEach(c =>
+    cats.append(el("label", {}, el("input", { type: "radio", name: "cat", value: c.id }),
+      el("span", {}, c.name, el("small", { text: c.definition })))));
+  const note = el("textarea", { placeholder: "Note (optional): why, or what the agents missed" });
+  const msg = el("span", { class: "msg" }), save = el("button", { class: "btn", type: "submit", text: "Save and next" });
+  const form = el("form", { class: "adj" }, el("h4", { text: { adjudication: "Your adjudication", audit: "Audit this agreed label", calibration: "Your calibration label" }[mode] }), cats, note, el("div", { style: "margin-top:10px" }, save, msg));
+  form.onsubmit = async e => { e.preventDefault();
+    const coder = $("#coder").value.trim(), cat = form.querySelector("input[name=cat]:checked");
+    if (!coder) { msg.textContent = "Enter your coder name at the top first."; return; }
+    if (!cat) { msg.textContent = "Pick a category."; return; }
+    save.disabled = true;
+    const res = await api("/api/adjudicate", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, coder, mode, category: cat.value, note: note.value }) });
+    save.disabled = false;
+    if (res.error) { msg.textContent = res.error; return; }
+    ITEMS = await api("/api/items");
+    const next = ITEMS.filter(inQueue).find(it => !(it.human[mode] && it.human[mode].coders[coder]) && it.id !== id);
+    if (next) { SEL = next.id; renderList(); showItem(next.id); } else { renderList(); msg.textContent = "Saved. Queue done."; }
+  };
+  box.append(form);
+}
+
+let pollTimer = null;
+async function pollRun() {
+  const s = await api("/api/run/status");
+  $("#log").textContent = s.log || "No run yet.";
+  $("#log").scrollTop = $("#log").scrollHeight;
+  $("#files").replaceChildren(...s.files.map(f => el("option", { value: f })));
+  $("#runmsg").textContent = s.running ? `Running ${s.step} since ${s.started}…` : (s.exit != null ? `Last run finished (exit ${s.exit}).` : "");
+  $("#startbtn").disabled = s.running;
+  clearTimeout(pollTimer);
+  if (!$("#tab-run").classList.contains("hidden")) pollTimer = setTimeout(pollRun, s.running ? 2000 : 6000);
+}
+$("#step").onchange = () => { const f = $("#step").value === "fetch";
+  $("#rin").value = f ? "risky_crates.csv" : "candidates.jsonl"; $("#rout").value = f ? "candidates.jsonl" : "labels.jsonl"; };
+$("#runform").onsubmit = async e => { e.preventDefault();
+  const res = await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ step: $("#step").value, input: $("#rin").value.trim(), output: $("#rout").value.trim() }) });
+  $("#runmsg").textContent = res.error || "Started."; pollRun(); };
+$("#stopbtn").onclick = async () => { await api("/api/stop", { method: "POST" }); pollRun(); };
+
+const PRESETS = {
+  "Custom endpoint": { provider: "openai_compatible", base_url: "", api_key_env: "LLM_API_KEY", structured: "json_object" },
+  "Claude API": { provider: "anthropic", base_url: "", api_key_env: "ANTHROPIC_API_KEY", structured: "json_schema" },
+  "OpenAI": { provider: "openai_compatible", base_url: "https://api.openai.com/v1", api_key_env: "OPENAI_API_KEY", structured: "json_schema" },
+  "OpenRouter": { provider: "openai_compatible", base_url: "https://openrouter.ai/api/v1", api_key_env: "OPENROUTER_API_KEY", structured: "json_schema" },
+  "Ollama (local)": { provider: "openai_compatible", base_url: "http://localhost:11434/v1", api_key_env: "", structured: "json_object" },
+  "vLLM (local)": { provider: "openai_compatible", base_url: "http://localhost:8000/v1", api_key_env: "", structured: "json_schema" },
+};
+const ROLE_HELP = { triage: "Screens issues. A small, cheap model is fine; tools are not used.",
+  classifier: "Applies the codebook, opening PRs, diffs and source files with tools.",
+  verifier: "Audits the label. Use a different model family from the classifier." };
+
+async function loadLLM() {
+  const cfg = await api("/api/llm"), box = $("#roles"); box.replaceChildren();
+  for (const role of ["triage", "classifier", "verifier"]) {
+    const c = cfg.roles[role]; if (!c) continue;
+    const f = {};
+    const inp = (k, v, ph) => (f[k] = el("input", { type: "text", value: v || "", placeholder: ph || "" }));
+    const sel = (k, opts, v) => { f[k] = el("select", {}); opts.forEach(([val, lab]) => { const o = el("option", { value: val, text: lab }); if (val === v) o.selected = true; f[k].append(o); }); return f[k]; };
+    f.tools = el("input", { type: "checkbox" }); f.tools.checked = !!c.tools;
+    const keyst = el("span", { class: "keyst " + (c.key_status.startsWith("set") ? "set" : c.key_status === "missing" ? "missing" : ""), text: "key: " + c.key_status });
+    const result = el("span", { class: "keyst" });
+    const test = el("button", { class: "btn sec2", type: "button", text: "Test" });
+    test.onclick = async () => { result.className = "keyst"; result.textContent = "Saving and testing…";
+      const saved = await saveLLM(true); if (!saved) { result.textContent = ""; return; }
+      const r = await api("/api/llm/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }) });
+      result.className = "keyst " + (r.ok ? "ok" : "bad"); result.textContent = r.ok ? `OK: ${r.model} replied “${r.reply}”` : r.error; };
+    const presets = el("div", { class: "presets" }, ...Object.entries(PRESETS).map(([name, p]) => {
+      const b = el("button", { class: "chip", type: "button", text: name });
+      b.onclick = () => { f.provider.value = p.provider; f.base_url.value = p.base_url; f.api_key_env.value = p.api_key_env; f.structured.value = p.structured; };
+      return b; }));
+    const card = el("div", { class: "card role", "data-role": role },
+      el("h3", { text: role }), el("div", { class: "sub", text: ROLE_HELP[role] || "" }), presets,
+      el("label", {}, "Provider", sel("provider", [["anthropic", "Claude API (Anthropic)"], ["openai_compatible", "OpenAI-compatible endpoint"]], c.provider)),
+      el("label", {}, "Model", inp("model", c.model, "model name as the endpoint expects it")),
+      el("label", {}, "Base URL (OpenAI-compatible only)", inp("base_url", c.base_url, "https://…/v1 or http://localhost:11434/v1")),
+      el("label", {}, "API key environment variable", inp("api_key_env", c.api_key_env, "e.g. OPENAI_API_KEY; empty for local"), keyst),
+      el("label", {}, "Structured output", sel("structured", [["json_schema", "JSON schema (server-enforced)"], ["json_object", "JSON mode, validated here"], ["prompt", "Schema in prompt (no JSON mode)"]], c.structured)),
+      el("label", { class: "inline" }, f.tools, "Model supports tool calling"),
+      el("div", { style: "margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, test, result));
+    card._fields = f;
+    box.append(card);
+  }
+}
+
+async function saveLLM(quiet) {
+  const roles = {};
+  document.querySelectorAll(".role").forEach(card => { const f = card._fields;
+    roles[card.dataset.role] = { provider: f.provider.value, model: f.model.value, base_url: f.base_url.value,
+      api_key_env: f.api_key_env.value, structured: f.structured.value, tools: f.tools.checked }; });
+  const r = await api("/api/llm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ roles }) });
+  $("#llmmsg").textContent = r.error ? r.error : (quiet ? "" : "Saved. New runs use these models.");
+  return !r.error;
+}
+$("#savellm").onclick = async () => { if (await saveLLM(false)) { await loadLLM(); $("#llmmsg").textContent = "Saved. New runs use these models."; } };
+
+loadDash();
+</script>
+</body>
+</html>

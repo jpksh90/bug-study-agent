@@ -1,0 +1,38 @@
+# Which model plays each role. Edit here or in the web GUI (Settings tab).
+#
+# provider:
+#   anthropic          Claude API (key from ANTHROPIC_API_KEY or api_key_env)
+#   openai_compatible  Any OpenAI-style /chat/completions endpoint: OpenAI, OpenRouter, Azure-style gateways,
+#                      or local servers such as Ollama (http://localhost:11434/v1), vLLM or LM Studio.
+# api_key_env: NAME of the environment variable holding the key (keys are never stored in this file).
+#              Leave empty for local servers that need no key.
+# structured (openai_compatible only):
+#   json_schema  server enforces the schema (best, if supported)
+#   json_object  server returns JSON; we validate it
+#   prompt       schema is given in the prompt; for models without JSON modes
+# tools: false for models without tool calling (the agent then works from the issue thread only).
+#
+# For the paper, put the verifier on a different model family from the classifier.
+
+roles:
+  triage:
+    provider: anthropic
+    model: claude-haiku-5-5
+    base_url: ""
+    api_key_env: ANTHROPIC_API_KEY
+    structured: json_schema
+    tools: false
+  classifier:
+    provider: anthropic
+    model: claude-opus-5-5
+    base_url: ""
+    api_key_env: ANTHROPIC_API_KEY
+    structured: json_schema
+    tools: true
+  verifier:
+    provider: anthropic
+    model: claude-sonnet-5-5
+    base_url: ""
+    api_key_env: ANTHROPIC_API_KEY
+    structured: json_schema
+    tools: true

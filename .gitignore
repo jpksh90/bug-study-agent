@@ -1,0 +1,4 @@
+.env
+adjudications.jsonl
+run.log
+__pycache__/
